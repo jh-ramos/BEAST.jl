@@ -30,6 +30,13 @@ end
 
 scalartype(f::gradHH2DPlaneWave{P,K,T}) where {P,K,T} = promote_type(eltype(P), K, T)
 
+function grad(m::HH2DPlaneWave)
+    d = m.direction
+    γ = m.gamma
+    a = m.amplitude
+    return gradHH2DPlaneWave(d, γ, a)
+end
+
 struct curlHH2DPlaneWave{P,K,T} <: Functional{T}
     direction::P
     polarization::P
@@ -57,6 +64,72 @@ end
 *(a::Number, m::gradHH2DPlaneWave) = gradHH2DPlaneWave(m.direction, m.gamma, a * m.amplitude)
 *(a::Number, m::curlHH2DPlaneWave) = curlHH2DPlaneWave(m.direction, m.polarization, m.gamma, a * m.amplitude)
 
+"""
+    HH2DLinearPotential
+"""
+struct HH2DLinearPotential{P,T} <: Functional{T}
+    direction::P
+    amplitude::T
+end
+
+function (f::HH2DLinearPotential)(r)
+    d = f.direction
+    a = f.amplitude
+    return a * dot(d, r)
+end
+
+scalartype(f::HH2DLinearPotential{P,T}) where {P,T} = promote_type(eltype(P), T)
+
+struct gradHH2DLinearPotential{P,T} <: Functional{T}
+    direction::P
+    amplitude::T
+end
+
+function (f::gradHH2DLinearPotential)(r)
+    d = f.direction
+    a = f.amplitude
+
+    return a * d
+end
+
+scalartype(f::gradHH2DLinearPotential{P,T}) where {P,T} = promote_type(eltype(P), T)
+
+*(a::Number, m::HH2DLinearPotential) = HH2DLinearPotential(m.direction, a * m.amplitude)
+
+# RHS Kernel for HH2DMonopole
+struct RHSKernelHelmholtz2D{T}
+    green::T
+    curlgreen::SVector{2,T}
+    gradgreen::SVector{2,T}
+end
+
+function rhskernel(γ::Real, a, vecR)
+    R = norm(vecR)
+    if iszero(γ)
+        # Laplace
+        green = -a/(2π) * log(R)
+        green_deriv = -a/(2*π) * (1/R^2)
+    else
+        # Modified Helmholtz 2D
+        green = a/(2π) * besselk(0, γ * R)
+        green_deriv = -a/(2*π) * (γ / R) * (besselk(1, γ * R))
+    end
+    curl = green_deriv * (SVector(-vecR[2], vecR[1]))
+    grad = green_deriv * vecR
+    return RHSKernelHelmholtz2D(green, curl, grad)
+end
+
+# Helmholtz 2D
+function rhskernel(γ::Complex, a, vecR)
+    k = -im*γ
+    R = norm(vecR)
+    green = a/(4*im) * hankelh2(0, k * R)
+    green_deriv = -a/(4*im) * (k / R) * (hankelh2(1, k * R))
+    curl = green_deriv * (SVector(-vecR[2], vecR[1]))
+    grad = green_deriv * vecR
+    return RHSKernelHelmholtz2D(green, curl, grad)
+end
+
 
 """
     HH2DMonopole
@@ -79,8 +152,9 @@ function (f::HH2DMonopole)(r)
     γ = f.gamma
     p = f.position
     a = f.amplitude
-
-    return a / (4 * im) * hankelh2(0, -im*γ * norm(r - p))
+    vecR = r - p
+    kernel = rhskernel(γ, a, vecR)
+    return kernel.green
 end
 
 struct curlHH2DMonopole{P,K,T}
@@ -95,10 +169,9 @@ function (f::curlHH2DMonopole)(r)
     a = f.amplitude
     γ = f.gamma
     p = f.position
-    vecR = r-p
-    R = norm(vecR)
-
-    return a / (4 * im) * 1/R * (-im*γ) * (-hankelh2(1,(-im*γ*R))) * (SVector(-vecR[2],vecR[1]))
+    vecR = r - p
+    kernel = rhskernel(γ, a, vecR)
+    return kernel.curlgreen
 end
 
 function (f::curlHH2DMonopole)(mp::CompScienceMeshes.MeshPointNM)
@@ -124,9 +197,8 @@ function (f::gradHH2DMonopole)(r)
     γ = f.gamma
     p = f.position
     vecR = r - p
-    R = norm(vecR)
-
-    return a / (4 * im) * -hankelh2(1, -im*γ * R) * (-im*γ) * vecR / R
+    kernel = rhskernel(γ, a, vecR)
+    return kernel.gradgreen
 end
 
 function grad(m::HH2DMonopole)
