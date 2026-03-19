@@ -1,6 +1,4 @@
-abstract type HH2DNear{T, K} <: IntegralOperator end
-
-struct HH2DSingleLayerNear{T, K} <: HH2DNear{T, K}
+struct HH2DSingleLayerNear{T, K}
     alpha::T
     gamma::K
 
@@ -14,7 +12,7 @@ struct HH2DSingleLayerNear{T, K} <: HH2DNear{T, K}
     end
 end
 
-struct HH2DDoubleLayerNear{T, K} <: HH2DNear{T, K}
+struct HH2DDoubleLayerNear{T, K}
     alpha::T
     gamma::K
 
@@ -28,7 +26,7 @@ struct HH2DDoubleLayerNear{T, K} <: HH2DNear{T, K}
     end 
 end
 
-struct HH2DDoubleLayerTransposedNear{T, K} <: HH2DNear{T, K}
+struct HH2DDoubleLayerTransposedNear{T, K}
     alpha::T
     gamma::K
 
@@ -42,7 +40,7 @@ struct HH2DDoubleLayerTransposedNear{T, K} <: HH2DNear{T, K}
     end 
 end
 
-struct HH2DHyperSingularNear{T, K} <: HH2DNear{T, K}
+struct HH2DHyperSingularNear{T, K}
     alpha::T
     beta::T
     gamma::K
@@ -57,6 +55,12 @@ struct HH2DHyperSingularNear{T, K} <: HH2DNear{T, K}
     end
 end
 
+HH2DNear{T, K} = Union{
+    HH2DSingleLayerNear{T, K},
+    HH2DDoubleLayerNear{T, K},
+    HH2DDoubleLayerTransposedNear{T, K},
+    HH2DHyperSingularNear{T, K}
+} where {T, K}
 
 # TODO: This function is useful for changing the gradient to a curl
 # However, it is a case of type piracy.
@@ -72,7 +76,6 @@ end
     return SVector{2,T2}( v[2], -v[1])
 end
 
-# Implementing KernalValsHH2DNear for near field (almost similar to hh2dops KernalValsHelmholtz2D)
 mutable struct KernelValsHH2DNear{K1,K2,F}
     gamma::K1
     vect::SVector{2,F}
@@ -86,14 +89,14 @@ end
 # TODO: Discuss if we change this?
 
 # Kernel values for 2D Laplace BIE operators
-function kernelvals(op::HH2DNear{T, K},y,p) where {T, K <: Val{0}}
+function kernelvals(op::HH2DNear{T, K}, y, p) where {T, K <: Val{0}}
 
     xc = cartesian(p)
     yc = cartesian(y)
     r = yc - xc
     R = norm(r)
 
-    #Logarithmic singularity of Hankel function: Gk = -1/(2π) * log(kR) (at static case, lnk = 0)
+    #Logarithmic singularity of Hankel function: Gk = -1/(2π) * log(kR)
     green = -1/(2π) * log(R)
     gradgreen = -1/(2π) * (1/R) * (r/R)
 
@@ -104,7 +107,7 @@ function kernelvals(op::HH2DNear{T, K},y,p) where {T, K <: Val{0}}
 end
 
 # Kernel values for 2D Helmholtz equation BIE operators
-function kernelvals(op::HH2DNear{T, K},y,p) where {T, K <: Real}
+function kernelvals(op::HH2DNear{T, K}, y, p) where {T, K <: Real}
     γ = op.gamma
 
     xc = cartesian(p)
@@ -122,7 +125,7 @@ function kernelvals(op::HH2DNear{T, K},y,p) where {T, K <: Real}
 end
 
 # Kernel values for 2D Helmholtz equation BIE operators
-function kernelvals(op::HH2DNear{T, K},y,p) where {T, K <: Complex}
+function kernelvals(op::HH2DNear{T, K}, y, p) where {T, K <: Complex}
 
     γ = op.gamma
     # Even though the evaluation of the Hankel function delivers

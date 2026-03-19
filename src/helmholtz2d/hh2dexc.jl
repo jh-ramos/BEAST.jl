@@ -96,40 +96,43 @@ scalartype(f::gradHH2DLinearPotential{P,T}) where {P,T} = promote_type(eltype(P)
 
 *(a::Number, m::HH2DLinearPotential) = HH2DLinearPotential(m.direction, a * m.amplitude)
 
-# RHS Kernel for HH2DMonopole
-struct RHSKernelHelmholtz2D{T}
+# Excitation Kernel for HH2DMonopole
+struct ExcKernelHelmholtz2D{T}
     green::T
     curlgreen::SVector{2,T}
     gradgreen::SVector{2,T}
 end
 
-function rhskernel(γ::Real, a, vecR)
+# Laplace
+function exckernel(γ::T, a, vecR) where {T <: Val{0}}
     R = norm(vecR)
-    if iszero(γ)
-        # Laplace
-        green = -a/(2π) * log(R)
-        green_deriv = -a/(2*π) * (1/R^2)
-    else
-        # Modified Helmholtz 2D
-        green = a/(2π) * besselk(0, γ * R)
-        green_deriv = -a/(2*π) * (γ / R) * (besselk(1, γ * R))
-    end
+    green = -a/(2π) * log(R)
+    green_deriv = -a/(2*π) * (1/R^2)
     curl = green_deriv * (SVector(-vecR[2], vecR[1]))
     grad = green_deriv * vecR
-    return RHSKernelHelmholtz2D(green, curl, grad)
+    return ExcKernelHelmholtz2D(green, curl, grad)
+end
+
+# Modified Helmholtz 2D
+function exckernel(γ::T, a, vecR) where {T <: Real}
+    R = norm(vecR)
+    green = a/(2π) * besselk(0, γ * R)
+    green_deriv = -a/(2*π) * (γ / R) * (besselk(1, γ * R))
+    curl = green_deriv * (SVector(-vecR[2], vecR[1]))
+    grad = green_deriv * vecR
+    return ExcKernelHelmholtz2D(green, curl, grad)
 end
 
 # Helmholtz 2D
-function rhskernel(γ::Complex, a, vecR)
+function exckernel(γ::T, a, vecR) where {T <: Complex}
     k = -im*γ
     R = norm(vecR)
     green = a/(4*im) * hankelh2(0, k * R)
     green_deriv = -a/(4*im) * (k / R) * (hankelh2(1, k * R))
     curl = green_deriv * (SVector(-vecR[2], vecR[1]))
     grad = green_deriv * vecR
-    return RHSKernelHelmholtz2D(green, curl, grad)
+    return ExcKernelHelmholtz2D(green, curl, grad)
 end
-
 
 """
     HH2DMonopole
@@ -149,11 +152,12 @@ function (f::HH2DMonopole)(r::CompScienceMeshes.MeshPointNM)
 end
 
 function (f::HH2DMonopole)(r)
-    γ = f.gamma
+    γop = f.gamma
+    γ = iszero(γop) ? Val(0) : γop # static case
     p = f.position
     a = f.amplitude
     vecR = r - p
-    kernel = rhskernel(γ, a, vecR)
+    kernel = exckernel(γ, a, vecR)
     return kernel.green
 end
 
@@ -167,10 +171,11 @@ scalartype(x::curlHH2DMonopole{P,K,T}) where {P,K,T} = promote_type(eltype(P), K
 
 function (f::curlHH2DMonopole)(r)
     a = f.amplitude
-    γ = f.gamma
+    γop = f.gamma
+    γ = iszero(γop) ? Val(0) : γop # static case
     p = f.position
     vecR = r - p
-    kernel = rhskernel(γ, a, vecR)
+    kernel = exckernel(γ, a, vecR)
     return kernel.curlgreen
 end
 
@@ -194,10 +199,11 @@ scalartype(x::gradHH2DMonopole{P,K,T}) where {P,K,T} = promote_type(eltype(P), K
 
 function (f::gradHH2DMonopole)(r)
     a = f.amplitude
-    γ = f.gamma
+    γop = f.gamma
+    γ = iszero(γop) ? Val(0) : γop # static case
     p = f.position
     vecR = r - p
-    kernel = rhskernel(γ, a, vecR)
+    kernel = exckernel(γ, a, vecR)
     return kernel.gradgreen
 end
 
