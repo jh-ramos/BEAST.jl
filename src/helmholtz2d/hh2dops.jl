@@ -245,6 +245,8 @@ function integrand(op::HH2DHyperSingularFDBIO{T, K}, krn, f, x, g, y) where {T, 
     return (β * dfx * dgy) * G
 end
 
+defaultquadstrat(op::HelmholtzOperator2D, tfs, bfs) = DoubleNumSauterQstrat(30,30,0,4,25,25)
+
 function quaddata(op::HelmholtzOperator2D,
     test_local_space::RefSpace, trial_local_space::RefSpace,
     test_charts, trial_charts, qs::DoubleNumSauterQstrat)
