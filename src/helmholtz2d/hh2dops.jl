@@ -1,4 +1,5 @@
 import SpecialFunctions: hankelh2
+import SpecialFunctions: besselk
 
 abstract type HelmholtzOperator2D{T, K} <: IntegralOperator end
 
