@@ -109,8 +109,8 @@ mutable struct KernelValsHelmholtz2D{K1,K2,F}
     dist::F
     green::K2
     gradgreen::SVector{2,K2}
-    n::SVector{2,F}
-    t::SVector{2,F}
+    #n::SVector{2,F}
+    #t::SVector{2,F}
 end
 
 # Kernel values for 2D Laplace BIE operators
@@ -130,7 +130,7 @@ function kernelvals(biop::HelmholtzOperator2D{T, K}, y, p) where {T, K <: Val{0}
     n = normal(p)
     t = tangents(p, 1) / norm(tangents(p, 1))
 
-    return KernelValsHelmholtz2D(nothing, r, R, green, gradgreen, n, t)
+    return KernelValsHelmholtz2D(nothing, r, R, green, gradgreen)#, n, t)
 end
 
 # Kernel values for 2D modified Helmholtz equation BIE operators
@@ -151,7 +151,7 @@ function kernelvals(biop::HelmholtzOperator2D{T, K}, y, p) where {T, K <: Real}
     n = normal(p)
     t = tangents(p, 1) / norm(tangents(p, 1))
 
-    return KernelValsHelmholtz2D(γ, r, R, green, gradgreen, n, t)
+    return KernelValsHelmholtz2D(γ, r, R, green, gradgreen)#, n, t)
 end
 
 # Kernel values for 2D Helmholtz equation BIE operators
@@ -178,10 +178,10 @@ function kernelvals(biop::HelmholtzOperator2D{T, K}, y, p) where {T, K <: Comple
     # Gradient with respect to observation point
     gradgreen = k * im / 4 * hankels[2] * (r/R)
 
-    n = normal(p)
-    t = tangents(p, 1) / norm(tangents(p, 1))
+    #n = normal(p)
+    #t = tangents(p, 1) / norm(tangents(p, 1))
 
-    return KernelValsHelmholtz2D(γ, r, R, green, gradgreen, n, t)
+    return KernelValsHelmholtz2D(γ, r, R, green, gradgreen)#, n, t)
 end
 
 function integrand(op::HH2DSingleLayerFDBIO, krn, f, x, g, y)
@@ -197,11 +197,11 @@ end
 function integrand(op::HH2DDoubleLayerFDBIO, krn, f, x, g, y)
 
     α = op.alpha
-    ∇G = -krn.gradgreen
-    ny = krn.n
+    ∇G = krn.gradgreen
+    ny = normal(y)
     fx = f.value
     gy = g.value
-    ∂G∂n = dot(ny, ∇G)
+    ∂G∂n = dot(ny, -∇G)
 
     return α * ∂G∂n * fx * gy
 end
@@ -210,15 +210,16 @@ function integrand(op::HH2DDoubleLayerTransposedFDBIO, krn, f, x, g, y)
 
     α = op.alpha
     ∇G = krn.gradgreen
-    nx = krn.n
+    nx = normal(x)
     fx = f.value
     gy = g.value
     ∂G∂n = dot(nx, ∇G)
 
-    return -α * ∂G∂n * fx * gy
+    return α * ∂G∂n * fx * gy
 end
 
 function integrand(op::HH2DHyperSingularFDBIO, krn, f, x, g, y)
+
     α = op.alpha
     β = op.beta
     G = krn.green
