@@ -109,8 +109,6 @@ mutable struct KernelValsHelmholtz2D{K1,K2,F}
     dist::F
     green::K2
     gradgreen::SVector{2,K2}
-    #n::SVector{2,F}
-    #t::SVector{2,F}
 end
 
 # Kernel values for 2D Laplace BIE operators
@@ -125,10 +123,6 @@ function kernelvals(biop::HelmholtzOperator2D{T, K}, y, p) where {T, K <: Val{0}
     #Logarithmic singularity of Hankel function: Gk = -1/(2π) * log(kR) (at static case, lnk = 0)
     green = -1/(2π) * log(R)
     gradgreen = -1/(2π) * (1/R) * (r/R)
-
-    #txty = dot(normal(tgeo), normal(bgeo))
-    n = normal(p)
-    t = tangents(p, 1) / norm(tangents(p, 1))
 
     return KernelValsHelmholtz2D(nothing, r, R, green, gradgreen)#, n, t)
 end
@@ -147,9 +141,6 @@ function kernelvals(biop::HelmholtzOperator2D{T, K}, y, p) where {T, K <: Real}
     green = 1/(2π) * besselk(0, γ * R)
     # Jin (pg. 713, C.5.9): dK0/dn = -dK1/dn
     gradgreen = -γ/(2π) * besselk(1, γ * R) * (r/R)
-
-    n = normal(p)
-    t = tangents(p, 1) / norm(tangents(p, 1))
 
     return KernelValsHelmholtz2D(γ, r, R, green, gradgreen)#, n, t)
 end
@@ -174,12 +165,7 @@ function kernelvals(biop::HelmholtzOperator2D{T, K}, y, p) where {T, K <: Comple
 
     hankels = hankelh2.([0 1], k * R)
     green = - im / 4 * hankels[1]
-
-    # Gradient with respect to observation point
     gradgreen = k * im / 4 * hankels[2] * (r/R)
-
-    #n = normal(p)
-    #t = tangents(p, 1) / norm(tangents(p, 1))
 
     return KernelValsHelmholtz2D(γ, r, R, green, gradgreen)#, n, t)
 end
